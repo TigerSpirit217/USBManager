@@ -1,6 +1,6 @@
 [versions]
-kotlin = "2.4.20"
-agp = "9.4.1"
+kotlin = "2.4.21"
+agp = "9.5.3"
 libxposedApi = "102.0.0"
 appcompat = "1.8.0"
 material = "1.14.0"
