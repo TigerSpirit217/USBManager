@@ -211,7 +211,11 @@ internal class AppearancePage(
             }
             DisplaySettings.Mode.entries.forEach { mode ->
                 group.addView(RadioButton(activity).apply {
-                    id = View.generateViewId()
+                    id = when (mode) {
+                        DisplaySettings.Mode.SYSTEM -> R.id.usb_theme_system
+                        DisplaySettings.Mode.LIGHT -> R.id.usb_theme_light
+                        DisplaySettings.Mode.DARK -> R.id.usb_theme_dark
+                    }
                     buttonDrawable = null
                     gravity = Gravity.CENTER; setPadding(dp(12), dp(12), dp(12), dp(12))
                     contentDescription = getString(mode.label)
