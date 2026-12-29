@@ -8,7 +8,7 @@
 
 [中文](README.md) | English
 
-An Android system module based on the **LSPosed** framework. When the phone is connected to a computer with a cable, it displays a USB chooser that lets the user select the USB mode and ADB state for that connection.
+An Android system module based on the **LSPosed** framework. When you connect your phone to a computer, you can choose the USB mode and ADB state in a dialog (the default) or through a notification.
 
 ### This module is 100% open source. The source code repository link can be found at the bottom of the page.
 
@@ -70,6 +70,14 @@ An Android system module based on the **LSPosed** framework. When the phone is c
 3. Tap **OK** to apply.
 
 The defaults are Charge only, USB debugging off, ADB off on unplug enabled, and chooser display while locked disabled. These options are configurable on the main page.
+
+### Confirm from a notification
+
+To keep using your current app when you plug in, open **USB connection prompt** on the Home page, choose **Silent notification** or **Live Update (experimental)** and allow notifications. The dialog remains the default.
+
+* Unlock the phone and tap **Apply preset** to use the settings shown in the notification. Tap **Change options** or the notification body to open the chooser. Receiving a notification alone does not apply the preset.
+* On Android 16 and later, the app can request a Live Update. If the system cannot promote the notification, it stays in the notification shade as a silent notification.
+* If notifications are disabled for the app or its USB channel, re-enable them in system settings or use the **Status** page to make changes.
 
 ## Building
 

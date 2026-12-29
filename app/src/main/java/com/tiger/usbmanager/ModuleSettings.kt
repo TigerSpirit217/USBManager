@@ -3,6 +3,7 @@ package com.tiger.usbmanager
 import android.content.Context
 import android.content.SharedPreferences
 import com.tiger.usbmanager.policy.UsbMode
+import com.tiger.usbmanager.policy.UsbPromptMode
 
 /**
  * Generic module settings (default mode, default ADB, disconnect auto-off toggle).
@@ -15,6 +16,7 @@ object ModuleSettings {
 
     const val KEY_DEFAULT_MODE = "default_mode"
     const val KEY_DEFAULT_ADB = "default_adb"
+    const val KEY_USB_PROMPT_MODE = "usb_prompt_mode"
     const val KEY_DISCONNECT_AUTO_OFF_ADB = "disconnect_auto_off_adb"
     /** Whether to show the USB mode chooser while the device is locked. Default OFF:
      *  the chooser is deferred until the user unlocks. */
@@ -44,6 +46,13 @@ object ModuleSettings {
         prefs().getString(KEY_DEFAULT_MODE, UsbMode.CHARGING.wireValue) ?: UsbMode.CHARGING.wireValue
 
     fun defaultAdb(): Boolean = prefs().getBoolean(KEY_DEFAULT_ADB, false)
+
+    fun usbPromptMode(): UsbPromptMode =
+        UsbPromptMode.fromWire(prefs().getString(KEY_USB_PROMPT_MODE, null))
+
+    fun setUsbPromptMode(mode: UsbPromptMode) {
+        prefs().edit().putString(KEY_USB_PROMPT_MODE, mode.wireValue).apply()
+    }
 
     fun disconnectAutoOffAdb(): Boolean =
         prefs().getBoolean(KEY_DISCONNECT_AUTO_OFF_ADB, true)

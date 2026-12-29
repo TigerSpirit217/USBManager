@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.util.Log
 import com.tiger.usbmanager.ModuleConstants
 import com.tiger.usbmanager.policy.UsbMode
+import com.tiger.usbmanager.policy.UsbPromptMode
 import org.json.JSONObject
 
 /**
@@ -76,6 +77,7 @@ class HostProviderClient(context: Context) {
             gameDndEnabled = result?.getBoolean(UsbBridgeContract.KEY_GAME_DND_ENABLED, false) ?: false,
             gameDndPackages = result?.getStringArrayList(UsbBridgeContract.KEY_GAME_DND_PACKAGES)?.toSet().orEmpty(),
             gameDndUseDefault = result?.getBoolean(UsbBridgeContract.KEY_GAME_DND_USE_DEFAULT, false) ?: false,
+            usbPromptMode = UsbPromptMode.fromWire(result?.getString(UsbBridgeContract.KEY_USB_PROMPT_MODE)),
         )
         Log.i(TAG, "[CLIENT] settings → $snap")
         return snap
@@ -115,11 +117,17 @@ class HostProviderClient(context: Context) {
         return payload
     }
 
-    fun beginChooser(token: Int, mode: UsbMode, adb: Boolean): Boolean =
+    fun beginChooser(
+        token: Int, mode: UsbMode, adb: Boolean, prompt: UsbPromptMode,
+        connectedMode: UsbMode?, connectedAdb: Boolean?,
+    ): Boolean =
         resolver.call(UsbBridgeContract.HOST_URI, UsbBridgeContract.METHOD_BEGIN_CHOOSER, null, Bundle().apply {
             putInt(UsbBridgeContract.KEY_CHOOSER_TOKEN, token)
             putString(UsbBridgeContract.KEY_MODE, mode.wireValue)
             putBoolean(UsbBridgeContract.KEY_ADB, adb)
+            putString(UsbBridgeContract.KEY_USB_PROMPT_MODE, prompt.wireValue)
+            connectedMode?.let { putString(UsbBridgeContract.KEY_CONNECTED_MODE, it.wireValue) }
+            connectedAdb?.let { putBoolean(UsbBridgeContract.KEY_CONNECTED_ADB, it) }
         })?.getBoolean(UsbBridgeContract.KEY_RESULT) == true
 
     fun chooser(token: Int): Bundle? = resolver.call(UsbBridgeContract.HOST_URI,
@@ -198,4 +206,5 @@ data class ModuleSettingsSnapshot(
     val gameDndEnabled: Boolean = false,
     val gameDndPackages: Set<String> = emptySet(),
     val gameDndUseDefault: Boolean = false,
+    val usbPromptMode: UsbPromptMode = UsbPromptMode.DIALOG,
 )

@@ -10,6 +10,8 @@ import android.os.Bundle
 import android.util.Log
 import com.tiger.usbmanager.ModuleConstants
 import com.tiger.usbmanager.ModuleSettings
+import com.tiger.usbmanager.notification.UsbPromptNotification
+import com.tiger.usbmanager.policy.UsbPromptMode
 import com.tiger.usbmanager.auth.RecognitionSettings
 import com.tiger.usbmanager.auth.RootAuthManager
 import com.tiger.usbmanager.auth.AuthResult
@@ -30,6 +32,9 @@ class HostProvider : ContentProvider() {
 
     /** A single session owns the request; the lock makes claiming and completion atomic. */
     private val applyLock = Any()
+    // Never call NotificationManager from the system_server -> provider Binder transaction.
+    // Queue updates in session order, including when the app was cold-started for a cable.
+    private val prompts = android.os.Handler(android.os.Looper.getMainLooper())
     private var pendingApply: PendingApplyPayload? = null
     private var pendingWrittenAt = 0L
     private var chooserToken = 0
@@ -53,6 +58,7 @@ class HostProvider : ContentProvider() {
             if (chooserToken > 0) chooserConfig = Bundle().apply {
                 putString(UsbBridgeContract.KEY_MODE, runtimePrefs.getString("mode", "none"))
                 putBoolean(UsbBridgeContract.KEY_ADB, runtimePrefs.getBoolean("adb", false))
+                putString(UsbBridgeContract.KEY_USB_PROMPT_MODE, runtimePrefs.getString("prompt", null))
             }
         }
         return true
@@ -153,11 +159,23 @@ class HostProvider : ContentProvider() {
                     // Commit before activity launch so reclaiming the app cannot lose the session.
                     if (!runtimePrefs.edit().putInt("boot", bootCount).putInt("token", token)
                             .putString("mode", extras?.getString(UsbBridgeContract.KEY_MODE))
+                            .putString("prompt", extras?.getString(UsbBridgeContract.KEY_USB_PROMPT_MODE))
                             .putBoolean("adb", extras?.getBoolean(UsbBridgeContract.KEY_ADB) ?: false).commit())
                         return@synchronized null
+                    val oldToken = chooserToken
                     pendingApply = null
                     chooserToken = token
-                    chooserConfig = Bundle(extras)
+                    val config = Bundle(extras)
+                    chooserConfig = config
+                    // Older hooks omit the key and still open their own activity.
+                    val style = UsbPromptMode.fromWire(config.getString(UsbBridgeContract.KEY_USB_PROMPT_MODE))
+                    prompts.post {
+                        val app = context ?: return@post
+                        if (oldToken > 0) UsbPromptNotification.cancel(app, oldToken)
+                        if (style != UsbPromptMode.DIALOG && synchronized(applyLock) { chooserToken == token }) {
+                            UsbPromptNotification.show(app, token, style, config)
+                        }
+                    }
                     applyResults.replaceAll { _, result -> if (result == 0) ModuleConstants.RESULT_LIVE_FAILED else result }
                     Bundle().apply { putBoolean(UsbBridgeContract.KEY_RESULT, true) }
                 }
@@ -166,6 +184,10 @@ class HostProvider : ContentProvider() {
                 }
                 UsbBridgeContract.METHOD_CLOSE_CHOOSER -> synchronized(applyLock) {
                     if (arg == chooserToken.toString()) {
+                        val closingToken = chooserToken
+                        if (closingToken > 0) prompts.post {
+                            context?.let { UsbPromptNotification.cancel(it, closingToken) }
+                        }
                         runtimePrefs.edit().clear().commit()
                         chooserToken = 0; chooserConfig = null; pendingApply = null
                         applyResults.replaceAll { _, result -> if (result == 0) ModuleConstants.RESULT_LIVE_FAILED else result }
@@ -292,6 +314,7 @@ class HostProvider : ContentProvider() {
             putStringArrayList(UsbBridgeContract.KEY_GAME_DND_PACKAGES, ArrayList(ModuleSettings.gameDndPackages()))
             putBoolean(UsbBridgeContract.KEY_GAME_DND_USE_DEFAULT, ModuleSettings.gameDndUsesDefault())
             putBoolean(UsbBridgeContract.KEY_ADB, ModuleSettings.defaultAdb())
+            putString(UsbBridgeContract.KEY_USB_PROMPT_MODE, ModuleSettings.usbPromptMode().wireValue)
             putBoolean(
                 UsbBridgeContract.KEY_DISCONNECT_AUTO_OFF,
                 ModuleSettings.disconnectAutoOffAdb(),

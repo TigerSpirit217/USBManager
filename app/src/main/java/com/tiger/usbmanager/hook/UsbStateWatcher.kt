@@ -23,17 +23,18 @@ import com.tiger.usbmanager.bridge.HostProviderClient
 import com.tiger.usbmanager.bridge.ModuleSettingsSnapshot
 import com.tiger.usbmanager.bridge.PendingApplyPayload
 import com.tiger.usbmanager.policy.UsbMode
+import com.tiger.usbmanager.policy.UsbPromptMode
+import com.tiger.usbmanager.policy.UsbPromptPolicy
+import com.tiger.usbmanager.policy.UsbStatusMode
 import com.tiger.usbmanager.policy.GameDndPolicy
 
 /**
  * Higher-level USB event handler. Consumes connect/disconnect events from
  * [UsbDeviceManagerHook] and runs the policy:
  *
- *  - CONNECT: every physical USB connection (device/peripheral mode, i.e. the phone
- *    plugged into a computer) launches [com.tiger.usbmanager.ui.UsbChooserActivity].
- *    Optional authenticated recognition applies the saved computer configuration.
- *  - DISCONNECT: turn ADB off (framework setting + stop adbd) so the daemon is
- *    guaranteed down after the cable is unplugged.
+ *  - CONNECT: consult recognition and game settings first, then request a decision
+ *    with the selected prompt. Only the legacy dialog may bring an activity forward.
+ *  - DISCONNECT: close the active session and honor the user's ADB-off preference.
  *
  * OTG (the phone acting as USB **host**) never reaches this code path: it is handled
  * by UsbHostManager, not UsbDeviceManager, and never produces a gadget CONNECTED
@@ -43,7 +44,7 @@ import com.tiger.usbmanager.policy.GameDndPolicy
  * Events are debounced on a main-thread handler so rapid state machine churn
  * (CONNECTED → CONFIGURED → …) doesn't fire the flow twice.
  *
- * ### Starting the chooser activity
+ * ### Starting the chooser activity in dialog mode only
  *
  * Modern Android has very strict "starting activities from the background" rules
  * (Android 10 Q+ → "activity starts" restricted; Android 14+ → even stricter).
@@ -339,7 +340,7 @@ internal class UsbStateWatcher(
                         if (current.authEnabled) handleAuthenticationResult(ctx, current, outcome)
                         else {
                             clearTransitionRetry()
-                            launchChooser(ctx, ChooserRequest(current.defaultMode, current.defaultAdb))
+                            requestChoice(ctx, current)
                         }
                     }
                 }
@@ -349,13 +350,7 @@ internal class UsbStateWatcher(
         clearTransitionRetry()
         env.info("[WATCHER] → ASK user preselect=${settings.defaultMode} adb=${settings.defaultAdb}")
 
-        val request = ChooserRequest(mode = settings.defaultMode, adb = settings.defaultAdb)
-        if (shouldDeferChooserForLock(ctx, settings)) {
-            env.info("[WATCHER] device locked & chooserWhileLocked=false → defer chooser until unlock")
-            deferChooserUntilUnlock(ctx, request)
-        } else {
-            launchChooser(ctx, request)
-        }
+        requestChoice(ctx, settings)
     }
 
     /** A connection skipped during app pairing/restore needs another decision even
@@ -395,9 +390,7 @@ internal class UsbStateWatcher(
             }
             env.warn("[AUTH] saved configuration could not be applied; showing chooser")
         }
-        val request = ChooserRequest(settings.defaultMode, settings.defaultAdb)
-        if (shouldDeferChooserForLock(ctx, settings)) deferChooserUntilUnlock(ctx, request)
-        else launchChooser(ctx, request)
+        requestChoice(ctx, settings)
     }
 
     @Suppress("DEPRECATION")
@@ -438,16 +431,15 @@ internal class UsbStateWatcher(
         return true
     }
 
-    /**
-     * True when the chooser must be deferred because the device is locked and the
-     * user asked NOT to show the chooser while locked (chooserWhileLocked=false).
-     */
-    private fun shouldDeferChooserForLock(ctx: Context, settings: ModuleSettingsSnapshot): Boolean {
-        if (settings.chooserWhileLocked) {
-            env.info("[WATCHER] chooserWhileLocked=true → show even while locked")
-            return false
+    private fun requestChoice(ctx: Context, settings: ModuleSettingsSnapshot) {
+        cancelDeferredChooser()
+        val request = ChooserRequest(settings.defaultMode, settings.defaultAdb)
+        // A secret notification stays in the shade until unlock, even on long locks.
+        if (UsbPromptPolicy.deferDialog(settings.usbPromptMode, settings.chooserWhileLocked, isScreenLocked(ctx))) {
+            deferChooserUntilUnlock(ctx, request)
+        } else {
+            launchChooser(ctx, request, settings)
         }
-        return isScreenLocked(ctx)
     }
 
     private fun isScreenLocked(ctx: Context): Boolean {
@@ -615,18 +607,33 @@ internal class UsbStateWatcher(
     }
 
     @SuppressLint("MissingPermission") // Runs with system_server's UID and notification permissions.
-    private fun launchChooser(ctx: Context, request: ChooserRequest) {
+    private fun launchChooser(ctx: Context, request: ChooserRequest, snapshot: ModuleSettingsSnapshot? = null) {
         if (android.os.SystemClock.elapsedRealtime() < liveTransitionUntilElapsedMs) return
         // Recheck after authentication or lock deferral: the foreground app and
         // settings may have changed since the initial cable insertion.
-        val settings = runCatching { hostClient.settings() }.getOrNull()
-        if (settings != null && applyGameDnd(ctx, settings)) return
+        val settings = snapshot ?: runCatching { hostClient.settings() }.getOrNull() ?: return
+        if (snapshot == null && applyGameDnd(ctx, settings)) return
+        val style = settings.usbPromptMode
+        cancelChooserNotification()
         invalidatePendingChoice()
         pendingChooserToken = java.security.SecureRandom().nextInt(Int.MAX_VALUE - 1) + 1
         val token = pendingChooserToken
-        lastChooserNotificationToken = token
-        if (!runCatching { hostClient.beginChooser(token, request.mode, request.adb) }.getOrDefault(false)) {
+        val connectedMode = if (style == UsbPromptMode.DIALOG) null
+            else runCatching { UsbStatusMode.fromFunctions(controller.currentFunctions()) }.getOrNull()
+        val connectedAdb = if (style == UsbPromptMode.DIALOG) null else runCatching {
+            android.provider.Settings.Global.getInt(ctx.contentResolver, android.provider.Settings.Global.ADB_ENABLED) != 0
+        }.getOrNull()
+        if (!runCatching {
+                hostClient.beginChooser(token, request.mode, request.adb, style, connectedMode, connectedAdb)
+            }.getOrDefault(false)) {
+            pendingChooserToken = 0
             env.warn("Chooser session could not be registered")
+            return
+        }
+        if (style != UsbPromptMode.DIALOG) {
+            // The module app owns this notification and its permission. No foreground
+            // activity or full-screen fallback, even if notifications were disabled.
+            env.info("[WATCHER] notification requested style=$style")
             return
         }
         env.info("[WATCHER] launchChooser token=$token preselect=${request.mode} adb=${request.adb}")
@@ -681,6 +688,7 @@ internal class UsbStateWatcher(
                     .setContentIntent(pi)
                     .build()
                 nm.notify(NOTIF_TAG, token, notif)
+                lastChooserNotificationToken = token
                 env.info("[WATCHER] FullScreenIntent notification posted token=$token")
             }.onFailure {
                 env.error("[WATCHER] Failed to post FullScreenIntent notification token=$token", it)

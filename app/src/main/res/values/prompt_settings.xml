@@ -1,0 +1,14 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="zh">
+    <string name="usb_prompt_title">USB 连接提示方式</string>
+    <string name="usb_prompt_live">流体云（实验）</string>
+    <string name="usb_prompt_silent">静默通知</string>
+    <string name="usb_prompt_dialog">弹窗（默认）</string>
+    <string name="usb_prompt_live_summary">流体云（实验） · 系统不支持时显示静默通知</string>
+    <string name="usb_prompt_silent_summary">静默通知 · 解锁后点按通知选择 USB 模式</string>
+    <string name="usb_prompt_dialog_summary">弹窗 · 连接时直接打开选择窗口</string>
+    <string name="usb_prompt_notifications_off">USB 连接通知已关闭</string>
+    <string name="usb_prompt_notifications_help">点按开启通知，也可以在“状态”页切换 USB 模式。</string>
+    <string name="usb_prompt_settings_unavailable">请在系统设置中允许 USB 管理器发送通知。</string>
+    <string name="usb_prompt_promote_title">系统未允许实时通知</string>
+    <string name="usb_prompt_promote_help">当前使用静默通知。点按前往系统设置，检查实时通知权限。</string>
+</resources>
