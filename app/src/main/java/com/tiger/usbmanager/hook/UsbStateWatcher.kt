@@ -67,6 +67,10 @@ internal class UsbStateWatcher(
 ) : UsbDeviceManagerHook.StateListener {
 
     private val handler = Handler(Looper.getMainLooper())
+    private val settingsRetry = UsbSettingsRetry(
+        schedule = { task, delay -> handler.postDelayed(task, delay) },
+        remove = { handler.removeCallbacks(it) },
+    )
     private var authGeneration = 0
     @Volatile private var currentAuthSession = 0L
     private var needsPostTransitionDecision = false
@@ -184,9 +188,9 @@ internal class UsbStateWatcher(
 
             val settings = runCatching { hostClient.settings() }
                 .onFailure { env.warn("[AUTH] settings lookup after chooser failed", it) }
-                .getOrDefault(ModuleSettingsSnapshot(UsbMode.CHARGING, false, true))
+                .getOrNull()
             suppressConnectUntilMs =
-                now + if (settings.authEnabled) AUTH_REENUM_SUPPRESS_MS else REENUM_SUPPRESS_MS
+                now + if (settings?.authEnabled == true) AUTH_REENUM_SUPPRESS_MS else REENUM_SUPPRESS_MS
         }
     }
 
@@ -198,6 +202,7 @@ internal class UsbStateWatcher(
     @androidx.annotation.MainThread
     fun onLiveConfigApplying() {
         if (!lastConnected && controller.physicalUsbConnected() != true) return
+        settingsRetry.cancel()
         liveTransitionUntilElapsedMs = android.os.SystemClock.elapsedRealtime() + LIVE_REENUM_SUPPRESS_MS
         pendingConnectRunnable?.let(handler::removeCallbacks)
         pendingConnectRunnable = null
@@ -219,6 +224,7 @@ internal class UsbStateWatcher(
             env.info("[WATCHER] no state change; debounced connected=$connected")
             return
         }
+        settingsRetry.cancel()
         lastConnected = connected
         if (connected) {
             // CONNECTED rising edge — debounce before running policy. This
@@ -264,6 +270,17 @@ internal class UsbStateWatcher(
         }
     }
 
+    private fun settingsForEdge(connected: Boolean): ModuleSettingsSnapshot? {
+        val snapshot = runCatching { hostClient.settings() }
+            .onFailure { env.warn("[WATCHER] settings unavailable, keeping USB and ADB unchanged: ${it.message}") }
+            .getOrNull()
+        return settingsRetry.resolve(snapshot) {
+            if (lastConnected != connected) return@resolve
+            runCatching { if (connected) handleConnect() else handleDisconnect() }
+                .onFailure { env.error("[WATCHER] USB settings retry failed", it) }
+        }
+    }
+
     private fun handleConnect() {
         env.info("[WATCHER] handleConnect ENTER")
         if (android.os.SystemClock.elapsedRealtime() < liveTransitionUntilElapsedMs) {
@@ -286,9 +303,7 @@ internal class UsbStateWatcher(
         env.info("[WATCHER] systemContext available: uid=${android.os.Process.myUid()}")
 
         // Use authenticated computer settings when available; otherwise prompt.
-        val settings: ModuleSettingsSnapshot = runCatching { hostClient.settings() }
-            .onFailure { env.warn("[WATCHER] settings lookup failed; using defaults", it) }
-            .getOrDefault(ModuleSettingsSnapshot(UsbMode.CHARGING, false, true))
+        val settings = settingsForEdge(connected = true) ?: return
         if (now < settings.authTransitionUntilMs) {
             // App pairing can finish early; read its current deadline on each edge.
             suppressConnectUntilMs = now + CONNECT_DEBOUNCE_MS
@@ -490,17 +505,23 @@ internal class UsbStateWatcher(
         handler.removeCallbacks(runnable)
     }
 
+    /** Track transition checks like the regular debounce so the next connection cancels them. */
+    private fun retryDisconnect(remainingMs: Long) {
+        pendingDisconnectRunnable?.let(handler::removeCallbacks)
+        val retry = Runnable {
+            pendingDisconnectRunnable = null
+            if (!lastConnected) runCatching { handleDisconnect() }
+                .onFailure { env.error("[WATCHER] disconnect retry failed", it) }
+        }
+        pendingDisconnectRunnable = retry
+        handler.postDelayed(retry, remainingMs.coerceIn(0L, 1_000L) + 50L)
+    }
+
     private fun handleDisconnect() {
         val liveRemaining = liveTransitionUntilElapsedMs - android.os.SystemClock.elapsedRealtime()
         if (liveRemaining > 0L && controller.physicalUsbConnected() != false) {
             // A reset can exceed the ordinary 800 ms disconnect debounce. Keep ADB and the guard intact.
-            pendingDisconnectRunnable?.let(handler::removeCallbacks)
-            val retry = Runnable {
-                pendingDisconnectRunnable = null
-                if (!lastConnected) handleDisconnect()
-            }
-            pendingDisconnectRunnable = retry
-            handler.postDelayed(retry, liveRemaining.coerceAtMost(1_000L) + 50L)
+            retryDisconnect(liveRemaining)
             return
         }
         // A reported physical unplug clears the guard immediately; ROMs without port status use the bounded timeout.
@@ -518,18 +539,18 @@ internal class UsbStateWatcher(
         // on a later unlock.
         cancelDeferredChooser()
         env.info("[WATCHER] handleDisconnect: chooser session invalidated")
-        val settings: ModuleSettingsSnapshot = runCatching { hostClient.settings() }
-            .onFailure { env.warn("[WATCHER] hostClient.settings lookup failed; using defaults", it) }
-            .getOrDefault(ModuleSettingsSnapshot(UsbMode.CHARGING, false, true))
-        env.info("[WATCHER] settings: defaultMode=${settings.defaultMode} defaultAdb=${settings.defaultAdb} disconnectAutoOffAdb=${settings.disconnectAutoOffAdb}")
-
-        val transitionUntil = maxOf(authTransitionUntilMs, settings.authTransitionUntilMs)
+        // A local transition already requires a retry. Don't also schedule a provider retry.
+        val authRemaining = authTransitionUntilMs - System.currentTimeMillis()
+        if (authRemaining > 0L) {
+            retryDisconnect(authRemaining)
+            return
+        }
+        val settings = settingsForEdge(connected = false)
+        val transitionUntil = settings?.authTransitionUntilMs ?: 0L
         if (System.currentTimeMillis() < transitionUntil) {
             // Do not cache the app deadline: pairing shortens it on completion.
             env.info("[AUTH] ignoring disconnect edge during gadget transition")
-            handler.postDelayed({
-                if (!lastConnected) handleDisconnect()
-            }, (transitionUntil - System.currentTimeMillis()).coerceIn(0L, 1_000L) + 50L)
+            retryDisconnect(transitionUntil - System.currentTimeMillis())
             return
         }
         clearTransitionRetry()
@@ -538,6 +559,10 @@ internal class UsbStateWatcher(
 
         UsbAuthRuntime.cancel(env, hostClient, currentAuthSession)
         currentAuthSession = 0L
+
+        // Always invalidate the disconnected session, even if the provider isn't ready yet.
+        if (settings == null) return
+        env.info("[WATCHER] settings: defaultMode=${settings.defaultMode} defaultAdb=${settings.defaultAdb} disconnectAutoOffAdb=${settings.disconnectAutoOffAdb}")
 
         // Honor the "拔线自动关ADB" setting unconditionally on a real cable unplug.
         // There is deliberately NO grace/"ADB just turned on" exemption here: the
