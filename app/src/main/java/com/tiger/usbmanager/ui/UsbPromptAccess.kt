@@ -8,18 +8,12 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
-import androidx.activity.ComponentActivity
-import androidx.activity.result.contract.ActivityResultContracts
+import android.app.Activity
 import com.tiger.usbmanager.ModuleSettings
 import com.tiger.usbmanager.R
 import com.tiger.usbmanager.notification.UsbPromptNotification
 
-/** Registered before the activity starts so permission results survive recreation. */
-internal class UsbPromptAccess(private val activity: ComponentActivity, refresh: () -> Unit) {
-    private val permission = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-        refresh()
-    }
-
+internal class UsbPromptAccess(private val activity: Activity) {
     fun canPost() = UsbPromptNotification.canPost(activity)
 
     fun needsPromotionAccess(): Boolean = Build.VERSION.SDK_INT >= 36 && runCatching {
@@ -41,7 +35,7 @@ internal class UsbPromptAccess(private val activity: ComponentActivity, refresh:
         prefs.edit().putBoolean(KEY_PERMISSION_OFFERED, true).apply()
         if (activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
             return false
-        permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         return true
     }
 

@@ -1,11 +1,15 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="zh">
-    <string name="usb_prompt_title">USB 连接提示方式</string>
-    <string name="usb_prompt_live">流体云（实验）</string>
-    <string name="usb_prompt_silent">静默通知</string>
-    <string name="usb_prompt_dialog">弹窗（默认）</string>
-    <string name="usb_prompt_live_summary">流体云（实验） · 系统不支持时显示静默通知</string>
-    <string name="usb_prompt_silent_summary">静默通知 · 解锁后点按通知选择 USB 模式</string>
-    <string name="usb_prompt_dialog_summary">弹窗 · 连接时直接打开选择窗口</string>
+    <string name="usb_prompt_title">连接提示方式</string>
+    <string name="usb_prompt_dialog">弹窗提醒</string>
+    <string name="usb_prompt_silent">通知提醒</string>
+    <string name="usb_prompt_live">尝试使用胶囊通知（实验性）</string>
+    <string name="usb_prompt_live_summary">通知提醒 · 尝试使用胶囊通知</string>
+    <string name="usb_prompt_silent_summary">解锁后点按通知选择 USB 模式。系统不支持胶囊通知时会显示普通静默通知。</string>
+    <string name="usb_prompt_off">已关闭</string>
+    <string name="usb_prompt_both">弹窗提醒和通知提醒</string>
+    <string name="usb_prompt_warning">当前配置下模块无行为！将使用系统默认配置！</string>
+    <string name="usb_prompt_games">通常使用弹窗。游戏免打扰生效时仅发送通知，确认后才应用配置。</string>
+    <string name="usb_prompt_priority">弹窗优先。开启游戏免打扰后，可在指定应用中改用通知。</string>
     <string name="usb_prompt_notifications_off">USB 连接通知已关闭</string>
     <string name="usb_prompt_notifications_help">点按开启通知，也可以在“状态”页切换 USB 模式。</string>
     <string name="usb_prompt_settings_unavailable">请在系统设置中允许 USB 管理器发送通知。</string>

@@ -5,7 +5,7 @@
     <string name="game_dnd_enabled">已启用</string>
     <string name="game_dnd_disabled">未启用</string>
     <string name="game_dnd_enable">启用游戏免打扰</string>
-    <string name="game_dnd_description">屏幕已解锁且所选程序在前台时，连接电脑不弹出 USB 选择窗口或通知。</string>
+    <string name="game_dnd_description">屏幕已解锁且所选程序在前台时，连接电脑不弹出 USB 选择窗口。</string>
     <string name="game_dnd_action_title">免打扰时的 USB 行为</string>
     <string name="game_dnd_charging">仅充电（推荐）</string>
     <string name="game_dnd_default">使用默认配置</string>
@@ -17,7 +17,6 @@
     <string name="game_dnd_search_action">搜索</string>
     <string name="game_dnd_close_search">关闭搜索</string>
     <string name="game_dnd_more">更多选项</string>
-    <string name="game_dnd_apps_hint">搜索并勾选程序，点击保存。</string>
     <string name="game_dnd_search">搜索应用名称或包名</string>
     <string name="game_dnd_loading">正在获取设备已安装的应用…</string>
     <string name="game_dnd_show_system">显示系统应用</string>

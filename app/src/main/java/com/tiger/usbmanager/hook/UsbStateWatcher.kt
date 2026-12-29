@@ -305,6 +305,10 @@ internal class UsbStateWatcher(
 
         // Use authenticated computer settings when available; otherwise prompt.
         val settings = settingsForEdge(connected = true) ?: return
+        if (settings.usbPromptMode == UsbPromptMode.OFF) {
+            clearTransitionRetry()
+            return
+        }
         if (now < settings.authTransitionUntilMs) {
             // App pairing can finish early; read its current deadline on each edge.
             suppressConnectUntilMs = now + CONNECT_DEBOUNCE_MS
@@ -332,6 +336,10 @@ internal class UsbStateWatcher(
                     authTransitionUntilMs = 0L
                     suppressConnectUntilMs = 0L
                     if (!lastConnected) return@post
+                    if (current.usbPromptMode == UsbPromptMode.OFF) {
+                        clearTransitionRetry()
+                        return@post
+                    }
                     if (System.currentTimeMillis() < current.authTransitionUntilMs) {
                         env.info("[AUTH] app gadget transition still active; retrying after it completes")
                         needsPostTransitionDecision = true
@@ -404,7 +412,7 @@ internal class UsbStateWatcher(
     }.onFailure { env.warn("[GAME_DND] foreground lookup failed; keeping normal chooser policy", it) }.getOrNull()
 
     private fun applyGameDnd(ctx: Context, settings: ModuleSettingsSnapshot): Boolean {
-        if (!settings.gameDndEnabled || settings.gameDndPackages.isEmpty()) return false
+        if (!settings.usbPromptMode.dialogEnabled || !settings.gameDndEnabled || settings.gameDndPackages.isEmpty()) return false
         val foreground = foregroundPackage(ctx)
         val config = GameDndPolicy.configuration(
             settings.gameDndEnabled, settings.gameDndPackages, foreground,
@@ -412,6 +420,13 @@ internal class UsbStateWatcher(
         ) ?: return false
         clearTransitionRetry()
         cancelDeferredChooser()
+        // With both switches on, a game gets a notification instead of an automatic change.
+        val notification = settings.usbPromptMode.prompt(inGame = true)
+        if (notification != null) {
+            launchChooser(ctx, ChooserRequest(settings.defaultMode, settings.defaultAdb),
+                settings.copy(usbPromptMode = notification))
+            return true
+        }
         invalidatePendingChoice()
         cancelChooserNotification()
         dismissChooserActivity()
@@ -613,7 +628,7 @@ internal class UsbStateWatcher(
         // settings may have changed since the initial cable insertion.
         val settings = snapshot ?: runCatching { hostClient.settings() }.getOrNull() ?: return
         if (snapshot == null && applyGameDnd(ctx, settings)) return
-        val style = settings.usbPromptMode
+        val style = settings.usbPromptMode.prompt(inGame = false) ?: return
         cancelChooserNotification()
         invalidatePendingChoice()
         pendingChooserToken = java.security.SecureRandom().nextInt(Int.MAX_VALUE - 1) + 1

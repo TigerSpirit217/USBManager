@@ -73,7 +73,7 @@ The defaults are Charge only, USB debugging off, ADB off on unplug enabled, and 
 
 ### Confirm from a notification
 
-To keep using your current app when you plug in, open **USB connection prompt** on the Home page, choose **Silent notification** or **Live Update (experimental)** and allow notifications. The dialog remains the default.
+Open **Connection prompts** on the Home page. Dialogs are on by default. Enable notifications alone for quiet prompts, or enable both to use dialogs except in apps selected for Game Do Not Disturb, where a notification waits for confirmation. Select **Try capsule notifications** to request Live Updates. With both alerts off, system defaults apply on connection. ADB auto-off on disconnect remains independent.
 
 * Unlock the phone and tap **Apply preset** to use the settings shown in the notification. Tap **Change options** or the notification body to open the chooser. Receiving a notification alone does not apply the preset.
 * On Android 16 and later, the app can request a Live Update. If the system cannot promote the notification, it stays in the notification shade as a silent notification.

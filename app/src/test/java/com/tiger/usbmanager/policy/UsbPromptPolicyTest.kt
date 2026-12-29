@@ -21,12 +21,13 @@ class UsbPromptPolicyTest {
         }
     }
 
-    @Test fun lockPollingOnlyDelaysTheExplicitDialog() {
+    @Test fun lockPollingDelaysAllDialogModes() {
         assertEquals(UsbPromptMode.DIALOG, UsbPromptPolicy.delivery(UsbPromptMode.DIALOG, false, false))
         for (style in UsbPromptMode.entries) {
             assertFalse(UsbPromptPolicy.deferDialog(style, true, true))
             assertFalse(UsbPromptPolicy.deferDialog(style, false, false))
-            assertEquals(style == UsbPromptMode.DIALOG, UsbPromptPolicy.deferDialog(style, false, true))
+            val shouldWait = style in setOf(UsbPromptMode.DIALOG, UsbPromptMode.DIALOG_SILENT, UsbPromptMode.DIALOG_LIVE)
+            assertEquals(shouldWait, UsbPromptPolicy.deferDialog(style, false, true))
         }
     }
 
@@ -35,5 +36,30 @@ class UsbPromptPolicyTest {
         assertFalse(UsbPromptPolicy.canConfirm(2, false, false))
         assertFalse(UsbPromptPolicy.canConfirm(2, true, true))
         assertTrue(UsbPromptPolicy.canConfirm(2, true, false))
+    }
+
+    @Test fun optionsRoundTripAndPreserveOldModes() {
+        for (mode in UsbPromptMode.entries) {
+            assertEquals(mode, UsbPromptMode.fromOptions(mode.dialogEnabled, mode.notificationEnabled, mode.capsule))
+        }
+        assertEquals(UsbPromptMode.OFF, UsbPromptMode.fromOptions(false, false, true))
+        assertEquals(UsbPromptMode.DIALOG, UsbPromptMode.fromOptions(true, false, true))
+        assertEquals(UsbPromptMode.LIVE, UsbPromptMode.fromWire("live"))
+        assertEquals(UsbPromptMode.SILENT, UsbPromptMode.fromWire("silent"))
+    }
+
+    @Test fun dialogHasPriorityExceptInSelectedGames() {
+        for (capsule in listOf(false, true)) {
+            val notification = if (capsule) UsbPromptMode.LIVE else UsbPromptMode.SILENT
+            val both = UsbPromptMode.fromOptions(true, true, capsule)
+            assertEquals(UsbPromptMode.DIALOG, both.prompt(inGame = false))
+            assertEquals(notification, both.prompt(inGame = true))
+            assertEquals(notification, notification.prompt(inGame = false))
+            assertTrue(UsbPromptPolicy.deferDialog(both, false, true))
+        }
+        assertNull(UsbPromptMode.DIALOG.prompt(inGame = true))
+        assertNull(UsbPromptMode.OFF.prompt(inGame = false))
+        assertNull(UsbPromptMode.OFF.prompt(inGame = true))
+        assertNull(UsbPromptPolicy.delivery(UsbPromptMode.OFF, true, true))
     }
 }

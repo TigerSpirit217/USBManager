@@ -68,13 +68,7 @@ class MainActivity : FragmentActivity() {
     private var activationGeneration = 0
     private var activationChecking = false
     private var defaultConfigSummaryView: TextView? = null
-    private val promptAccess = UsbPromptAccess(this) { refreshPromptSettings() }
     private var promptSummaryView: TextView? = null
-    private var promptAccessRow: View? = null
-    private var promotionRow: View? = null
-    private var promptLockRow: View? = null
-    private var promptDialog: androidx.appcompat.app.AlertDialog? = null
-    private var gameDndSummaryView: TextView? = null
     private var hasResumed = false
     private var mainScreenVisible = false
     private var mainResumed = false
@@ -196,7 +190,7 @@ class MainActivity : FragmentActivity() {
         moduleFeatures.clear()
         statusActivationContainer = null
         defaultConfigSummaryView = null
-        gameDndSummaryView = null
+        promptSummaryView = null
         contentHost = PageSwipeHost(this, selectedPage.ordinal,
             progress = { navigation?.preview(it) }, selected = { onPageSettled(Page.entries[it]) },
             destinationChanged = { navigation?.selectDestination(it) },
@@ -666,70 +660,24 @@ class MainActivity : FragmentActivity() {
                 onValueBound = { defaultConfigSummaryView = it },
             ) { startActivity(Intent(this@MainActivity, DefaultUsbConfigActivity::class.java)) })
             addView(divider())
-            addView(valueRow(getString(R.string.usb_prompt_title), "",
-                onValueBound = { promptSummaryView = it }) { showPromptOptions() })
-            addView(verticalContent(divider(), valueRow(
-                getString(R.string.usb_prompt_notifications_off),
-                getString(R.string.usb_prompt_notifications_help),
-            ) { promptAccess.requestOrOpenSettings() }).also { promptAccessRow = it })
-            addView(verticalContent(divider(), valueRow(
-                getString(R.string.usb_prompt_promote_title),
-                getString(R.string.usb_prompt_promote_help),
-            ) { promptAccess.openPromotionSettings() }).also { promotionRow = it })
-            addView(verticalContent(divider(), toggleRow(
-                getString(R.string.settings_chooser_while_locked), ModuleSettings.chooserWhileLocked(),
-            ) {
-                ModuleSettings.prefs().edit().putBoolean(ModuleSettings.KEY_CHOOSER_WHILE_LOCKED, it).apply()
-            }).also { promptLockRow = it })
-            refreshPromptSettings()
+            addView(valueRow(getString(R.string.usb_prompt_title), promptSummary(),
+                onValueBound = { promptSummaryView = it }) {
+                startActivity(Intent(this@MainActivity, ConnectionPromptActivity::class.java))
+            })
             addView(divider())
             addView(toggleRow(getString(R.string.settings_disconnect_auto_off), ModuleSettings.disconnectAutoOffAdb()) {
                 ModuleSettings.prefs().edit().putBoolean(ModuleSettings.KEY_DISCONNECT_AUTO_OFF_ADB, it).apply()
             })
-            addView(divider())
-            addView(valueRow(getString(R.string.game_dnd_title), gameDndSummary(), onValueBound = { gameDndSummaryView = it }) {
-                startActivity(Intent(this@MainActivity, GameDndSettingsActivity::class.java))
-            })
         })
     }
 
-    private fun refreshPromptSettings() {
-        val mode = ModuleSettings.usbPromptMode()
-        promptSummaryView?.setText(when (mode) {
-            UsbPromptMode.LIVE -> R.string.usb_prompt_live_summary
-            UsbPromptMode.SILENT -> R.string.usb_prompt_silent_summary
-            UsbPromptMode.DIALOG -> R.string.usb_prompt_dialog_summary
-        })
-        promptLockRow?.visibility = if (mode == UsbPromptMode.DIALOG) View.VISIBLE else View.GONE
-        val allowed = mode != UsbPromptMode.DIALOG && promptAccess.canPost()
-        promptAccessRow?.visibility =
-            if (mode != UsbPromptMode.DIALOG && !allowed) View.VISIBLE else View.GONE
-        promotionRow?.visibility =
-            if (mode == UsbPromptMode.LIVE && allowed && promptAccess.needsPromotionAccess()) View.VISIBLE else View.GONE
-    }
-
-    private fun showPromptOptions() {
-        if (promptDialog != null) return
-        val modes = UsbPromptMode.entries
-        val labels = modes.map { mode ->
-            getString(when (mode) {
-                UsbPromptMode.LIVE -> R.string.usb_prompt_live
-                UsbPromptMode.SILENT -> R.string.usb_prompt_silent
-                UsbPromptMode.DIALOG -> R.string.usb_prompt_dialog
-            })
-        }.toTypedArray()
-        promptDialog = MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.usb_prompt_title)
-            .setSingleChoiceItems(labels, modes.indexOf(ModuleSettings.usbPromptMode())) { dialog, index ->
-                val mode = modes[index]
-                ModuleSettings.setUsbPromptMode(mode)
-                dialog.dismiss()
-                refreshPromptSettings()
-                if (mode != UsbPromptMode.DIALOG && !promptAccess.canPost()) promptAccess.requestOrOpenSettings()
-            }
-            .setNegativeButton(R.string.dialog_cancel, null)
-            .showUsbDialog().apply { setOnDismissListener { promptDialog = null } }
-    }
+    private fun promptSummary() = getString(when (ModuleSettings.usbPromptMode()) {
+        UsbPromptMode.OFF -> R.string.usb_prompt_off
+        UsbPromptMode.DIALOG -> R.string.usb_prompt_dialog
+        UsbPromptMode.SILENT -> R.string.usb_prompt_silent
+        UsbPromptMode.LIVE -> R.string.usb_prompt_live_summary
+        UsbPromptMode.DIALOG_SILENT, UsbPromptMode.DIALOG_LIVE -> R.string.usb_prompt_both
+    })
 
     private fun authenticationCard(): MaterialCardView = surfaceCard().apply {
         addView(valueRow(getString(R.string.auth_entry_title), getString(R.string.auth_entry_value)) {
@@ -741,12 +689,6 @@ class MainActivity : FragmentActivity() {
         val mode = getString(UsbMode.fromWire(ModuleSettings.defaultMode()).displayRes)
         val adb = getString(if (ModuleSettings.defaultAdb()) R.string.settings_adb_on else R.string.settings_adb_off)
         return getString(R.string.settings_default_usb_summary, mode, adb)
-    }
-
-    private fun gameDndSummary(): String = if (ModuleSettings.gameDndEnabled()) {
-        getString(R.string.game_dnd_summary, getString(R.string.game_dnd_enabled), ModuleSettings.gameDndPackages().size)
-    } else {
-        getString(R.string.game_dnd_disabled_summary)
     }
 
     @android.annotation.SuppressLint("RtlHardcoded")
@@ -901,11 +843,10 @@ class MainActivity : FragmentActivity() {
         super.onResume()
         mainResumed = true
         DisplaySettings.applyOrientation(this)
-        if (mainScreenVisible) refreshPromptSettings()
+        promptSummaryView?.text = promptSummary()
         usbStatusPage.setVisible(mainScreenVisible && selectedPage == Page.STATUS)
         if (hasResumed) {
             defaultConfigSummaryView?.text = defaultConfigSummary()
-            gameDndSummaryView?.text = gameDndSummary()
             if (mainScreenVisible) refreshActivationStatus()
         }
         hasResumed = true
@@ -925,7 +866,6 @@ class MainActivity : FragmentActivity() {
     }
 
     override fun onDestroy() {
-        promptDialog?.dismiss()
         themeColorDialog?.dismiss()
         cancelActivationCheck()
         cancelNavigationTransition()

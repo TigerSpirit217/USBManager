@@ -43,7 +43,7 @@
             android:name=".ui.UsbAuthenticationActivity"
             android:exported="false" />
 
-        <activity android:name=".ui.GameDndSettingsActivity" android:exported="false" />
+        <activity android:name=".ui.ConnectionPromptActivity" android:exported="false" />
         <activity android:name=".ui.AdbAuthorizationsActivity" android:exported="false" />
         <activity android:name=".ui.GameDndAppPickerActivity" android:exported="false" />
 

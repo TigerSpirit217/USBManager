@@ -1,11 +1,15 @@
 <resources>
-    <string name="usb_prompt_title">USB connection prompt</string>
-    <string name="usb_prompt_live">Live Update (experimental)</string>
-    <string name="usb_prompt_silent">Silent notification</string>
-    <string name="usb_prompt_dialog">Dialog (default)</string>
-    <string name="usb_prompt_live_summary">Live Update · Falls back to a silent notification if unavailable</string>
-    <string name="usb_prompt_silent_summary">Silent notification · Unlock and tap the notification to choose a USB mode</string>
-    <string name="usb_prompt_dialog_summary">Dialog · Open the chooser on connection</string>
+    <string name="usb_prompt_title">Connection prompts</string>
+    <string name="usb_prompt_dialog">Dialog alerts</string>
+    <string name="usb_prompt_silent">Notification alerts</string>
+    <string name="usb_prompt_live">Try capsule notifications (Experimental)</string>
+    <string name="usb_prompt_live_summary">Notifications · Try Live Updates</string>
+    <string name="usb_prompt_silent_summary">Unlock and tap the notification to choose a USB mode. If Live Updates are unavailable, a silent notification appears instead.</string>
+    <string name="usb_prompt_off">Off</string>
+    <string name="usb_prompt_both">Dialogs and notifications</string>
+    <string name="usb_prompt_warning">The module will take no action on connection! System defaults will apply!</string>
+    <string name="usb_prompt_games">Dialogs take priority. Game Do Not Disturb uses a notification and waits for confirmation.</string>
+    <string name="usb_prompt_priority">Dialogs take priority. Enable Game Do Not Disturb to use notifications in selected apps.</string>
     <string name="usb_prompt_notifications_off">USB connection notifications are off</string>
     <string name="usb_prompt_notifications_help">Tap to enable notifications. You can also change USB mode on the Status page.</string>
     <string name="usb_prompt_settings_unavailable">Allow notifications for USB Manager in system settings.</string>
