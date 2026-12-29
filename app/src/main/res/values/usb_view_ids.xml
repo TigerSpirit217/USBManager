@@ -1,0 +1,9 @@
+<resources>
+    <!-- Radio buttons and Material navigation items share the window's saved-state map. -->
+    <item name="usb_theme_system" type="id" />
+    <item name="usb_theme_light" type="id" />
+    <item name="usb_theme_dark" type="id" />
+    <item name="usb_nav_home" type="id" />
+    <item name="usb_nav_status" type="id" />
+    <item name="usb_nav_settings" type="id" />
+</resources>

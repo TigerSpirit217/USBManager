@@ -108,12 +108,21 @@ internal class AppNavigationBar(
                 itemActiveIndicatorColor = ColorStateList.valueOf(context.uiColor(R.color.accent_soft))
                 itemActiveIndicatorWidth = context.dp(64); itemActiveIndicatorHeight = context.dp(32)
                 itemActiveIndicatorShapeAppearance = ShapeAppearanceModel.Builder().setAllCornerSizes(context.dp(16).toFloat()).build()
-                entries.forEachIndexed { position, (title, icon) -> menu.add(0, position + 1, position, title).setIcon(icon) }
-                selectedItemId = selected + 1
+                // Menu order is the page index. Material also uses the item ID as a View ID.
+                entries.forEachIndexed { position, (title, icon) ->
+                    val itemId = when (title) {
+                        R.string.nav_home -> R.id.usb_nav_home
+                        R.string.nav_status -> R.id.usb_nav_status
+                        R.string.nav_settings -> R.id.usb_nav_settings
+                        else -> error("Unknown navigation title resource: $title")
+                    }
+                    menu.add(0, itemId, position, title).setIcon(icon)
+                }
+                selectedItemId = menu.getItem(selected).itemId
                 setOnItemSelectedListener {
                     if (syncingSelection) return@setOnItemSelectedListener true
                     nativeSelection = true
-                    try { onSelected(it.itemId - 1) } finally { nativeSelection = false }
+                    try { onSelected(it.order) } finally { nativeSelection = false }
                     true
                 }
             }
@@ -162,9 +171,10 @@ internal class AppNavigationBar(
 
     private fun syncMaterial(position: Int) {
         material?.let {
-            if (!nativeSelection && it.selectedItemId != position + 1) {
+            val itemId = it.menu.getItem(position).itemId
+            if (!nativeSelection && it.selectedItemId != itemId) {
                 syncingSelection = true
-                try { it.selectedItemId = position + 1 } finally { syncingSelection = false }
+                try { it.selectedItemId = itemId } finally { syncingSelection = false }
             }
         }
     }
