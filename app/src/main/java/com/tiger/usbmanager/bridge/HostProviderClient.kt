@@ -53,16 +53,22 @@ class HostProviderClient(context: Context) {
         resolver.call(UsbBridgeContract.HOST_URI, UsbBridgeContract.METHOD_CANCEL_AUTH, null, extras)
     }
 
-    /** Full settings snapshot needed by system_server. */
+    /** Missing preferences are not permission to change USB or stop adbd. */
+    private fun Bundle?.requiredFlag(key: String): Boolean {
+        check(this != null && containsKey(key)) { "Missing USB setting: $key" }
+        return getBoolean(key)
+    }
+
+    /** During startup the provider may not yet have access to the user's settings. */
     fun settings(): ModuleSettingsSnapshot {
         Log.v(TAG, "[CLIENT] settings() call")
-        val result = runCatching {
-            resolver.call(UsbBridgeContract.HOST_URI, UsbBridgeContract.METHOD_GET_SETTINGS, null, null)
-        }.onFailure { Log.e(TAG, "[CLIENT] settings FAILED", it) }.getOrNull()
+        val result = resolver.call(UsbBridgeContract.HOST_URI, UsbBridgeContract.METHOD_GET_SETTINGS, null, null)
+        val mode = result?.getString(UsbBridgeContract.KEY_MODE).orEmpty()
+        check(mode.isNotBlank()) { "USB settings unavailable" }
         val snap = ModuleSettingsSnapshot(
-            defaultMode = UsbMode.fromWire(result?.getString(UsbBridgeContract.KEY_MODE)),
-            defaultAdb = result?.getBoolean(UsbBridgeContract.KEY_ADB, false) ?: false,
-            disconnectAutoOffAdb = result?.getBoolean(UsbBridgeContract.KEY_DISCONNECT_AUTO_OFF, true) ?: true,
+            defaultMode = UsbMode.fromWire(mode),
+            defaultAdb = result.requiredFlag(UsbBridgeContract.KEY_ADB),
+            disconnectAutoOffAdb = result.requiredFlag(UsbBridgeContract.KEY_DISCONNECT_AUTO_OFF),
             chooserWhileLocked = result?.getBoolean(UsbBridgeContract.KEY_CHOOSER_WHILE_LOCKED, false) ?: false,
             authEnabled = result?.getBoolean(UsbBridgeContract.KEY_AUTH_ENABLED, false) ?: false,
             authBackend = result?.getString(UsbBridgeContract.KEY_AUTH_BACKEND).orEmpty(),
