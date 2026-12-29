@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="usb_prompt_channel">USB connection</string>
+    <string name="usb_prompt_channel_description">Review the preset while a computer is connected</string>
+    <string name="usb_prompt_connected">USB connected</string>
+    <string name="usb_prompt_current">%1$s · %2$s</string>
+    <string name="usb_prompt_preset">Preset: %1$s · %2$s</string>
+    <string name="usb_prompt_confirm">Apply preset</string>
+    <string name="usb_prompt_change">Change options</string>
+    <string name="usb_prompt_unlock">Unlock your phone to confirm the USB configuration.</string>
+</resources>

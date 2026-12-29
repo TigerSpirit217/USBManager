@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="usb_prompt_channel">USB 连接提示</string>
+    <string name="usb_prompt_channel_description">连接电脑时显示预选配置，拔线后移除</string>
+    <string name="usb_prompt_connected">USB 已连接</string>
+    <string name="usb_prompt_current">%1$s · %2$s</string>
+    <string name="usb_prompt_preset">预选：%1$s · %2$s</string>
+    <string name="usb_prompt_confirm">确认预选</string>
+    <string name="usb_prompt_change">更改选项</string>
+    <string name="usb_prompt_unlock">请解锁手机后再确认 USB 配置</string>
+</resources>

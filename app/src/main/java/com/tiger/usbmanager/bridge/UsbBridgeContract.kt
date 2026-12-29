@@ -48,6 +48,8 @@ object UsbBridgeContract {
     const val METHOD_SET_APPLY_RESULT = "set_apply_result"
     const val METHOD_GET_APPLY_RESULT = "get_apply_result"
     const val KEY_CHOOSER_TOKEN = "chooser_token"
+    const val KEY_CONNECTED_MODE = "connected_mode"
+    const val KEY_CONNECTED_ADB = "connected_adb"
     const val KEY_REQUEST_ID = "request_id"
     const val KEY_APPLY_RESULT = "apply_result"
     const val METHOD_START_AUTH = "start_auth"
@@ -57,6 +59,7 @@ object UsbBridgeContract {
     const val KEY_RESULT = "result"
     const val KEY_MODE = "mode"
     const val KEY_ADB = "adb"
+    const val KEY_USB_PROMPT_MODE = "usb_prompt_mode"
     const val KEY_DISCONNECT_AUTO_OFF = "disconnect_auto_off"
     /** Whether the chooser may show while the device is locked. */
     const val KEY_CHOOSER_WHILE_LOCKED = "chooser_while_locked"

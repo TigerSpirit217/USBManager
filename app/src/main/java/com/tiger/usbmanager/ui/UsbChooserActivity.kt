@@ -2,6 +2,7 @@ package com.tiger.usbmanager.ui
 
 import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
+import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -33,6 +34,8 @@ import com.tiger.usbmanager.bridge.UsbConfigSender
 import com.tiger.usbmanager.bridge.HostProviderClient
 import com.tiger.usbmanager.bridge.UsbBridgeContract
 import com.tiger.usbmanager.policy.UsbMode
+import com.tiger.usbmanager.policy.UsbPromptMode
+import com.tiger.usbmanager.notification.UsbPromptNotification
 
 /** One-time chooser shown when the phone is connected to a USB host. */
 open class UsbChooserActivity : ComponentActivity() {
@@ -67,8 +70,10 @@ open class UsbChooserActivity : ComponentActivity() {
         if (editsDefaultConfiguration) ModuleSettings.init(this)
         token = intent?.getIntExtra(ModuleConstants.EXTRA_TOKEN, 0) ?: 0
         if (!editsDefaultConfiguration) {
-            publishedChoice = runCatching { HostProviderClient(this).chooser(token) }.getOrNull()
-            if (publishedChoice == null) { finish(); return }
+            if (UsbPromptNotification.isConfirming(token)) { finish(); return }
+            val choice = runCatching { HostProviderClient(this).chooser(token) }.getOrNull()
+            if (choice == null || !acceptChoice(choice, token)) { finish(); return }
+            publishedChoice = choice
         }
         setContentView(chooserLayout())
         configureWindow()
@@ -76,6 +81,24 @@ open class UsbChooserActivity : ComponentActivity() {
         applyIntentSelection()
         onBackPressedDispatcher.addCallback(this) { if (!applying) closeAnimated("dismissed") }
         playEntranceAnimation()
+    }
+
+    private fun isNotification(choice: Bundle?) =
+        UsbPromptMode.fromWire(choice?.getString(UsbBridgeContract.KEY_USB_PROMPT_MODE)) != UsbPromptMode.DIALOG
+
+    private fun locked() = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false
+
+    // Only the original dialog can be configured to appear above the lock screen.
+    private fun acceptChoice(choice: Bundle, newToken: Int): Boolean {
+        val fromNotification = isNotification(choice)
+        if (fromNotification && locked()) return false
+        if (android.os.Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(!fromNotification)
+            setTurnScreenOn(!fromNotification)
+        }
+        UsbPromptNotification.endEditing(token)
+        if (fromNotification) UsbPromptNotification.startEditing(this, newToken)
+        return true
     }
 
     override fun onStart() {
@@ -100,14 +123,19 @@ open class UsbChooserActivity : ComponentActivity() {
         optionColorAnimations.values.forEach { it.cancel() }
         cancelApply?.invoke()
         if (::chooserCard.isInitialized) chooserCard.animate().cancel()
-        if (!editsDefaultConfiguration && publishedChoice != null) reportOutcome("dismissed")
+        if (!editsDefaultConfiguration && publishedChoice != null) {
+            UsbPromptNotification.endEditing(token)
+            reportOutcome("dismissed")
+        }
         super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
+        if (UsbPromptNotification.isConfirming(intent.getIntExtra(ModuleConstants.EXTRA_TOKEN, 0))) return
         val choice = if (editsDefaultConfiguration) null else runCatching {
             HostProviderClient(this).chooser(intent.getIntExtra(ModuleConstants.EXTRA_TOKEN, 0))
         }.getOrNull() ?: return
+        if (choice != null && !acceptChoice(choice, intent.getIntExtra(ModuleConstants.EXTRA_TOKEN, 0))) return
         super.onNewIntent(intent)
         cancelApply?.invoke()
         applying = false
@@ -216,7 +244,7 @@ open class UsbChooserActivity : ComponentActivity() {
                         .apply()
                     setResult(RESULT_OK)
                 } else {
-                    if (applying) return@setOnClickListener
+                    if (applying || (isNotification(publishedChoice) && locked())) return@setOnClickListener
                     val mode = selectedMode
                     val adb = adbSwitch.isChecked
                     setApplying(true)

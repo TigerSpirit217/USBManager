@@ -12,6 +12,8 @@
     <permission android:name="com.tiger.usbmanager.permission.CONTROL_USB"
         android:protectionLevel="signature" />
     <uses-permission android:name="com.tiger.usbmanager.permission.CONTROL_USB" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 
     <application
         android:name=".UsbManagerApp"
@@ -68,6 +70,8 @@
             android:showWhenLocked="true"
             android:turnScreenOn="true"
             android:theme="@style/Theme.USBManager.Dialog" />
+
+        <receiver android:name=".notification.UsbPromptReceiver" android:exported="false" />
 
         <!-- Provider calls authenticate Binder UIDs; custom command broadcasts require the app signature. -->
         <provider

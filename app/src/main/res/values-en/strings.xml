@@ -7,7 +7,7 @@
     <string name="intro_start">Get Started</string>
     <string name="intro_section_features">Features</string>
     <string name="intro_feature_1">• Detect USB connections automatically</string>
-    <string name="intro_feature_2">• Shows a USB chooser when connected to a computer</string>
+    <string name="intro_feature_2">• Use the default dialog or switch to a silent notification or Live Update</string>
     <string name="intro_feature_3">• Charge, transfer files or photos, share internet, or use MIDI</string>
     <string name="intro_feature_4">• Toggle USB debugging</string>
     <string name="intro_feature_5">• No chooser for OTG devices</string>
@@ -19,7 +19,7 @@
     <string name="intro_usage_3">3. Connect a computer with a USB cable</string>
     <string name="intro_usage_4">4. Choose USB mode and debugging, then tap OK</string>
     <string name="intro_usage_5">5. View or change the current mode on Status</string>
-    <string name="intro_usage_6">6. Adjust defaults on Home</string>
+    <string name="intro_usage_6">6. Adjust the prompt and defaults on Home</string>
 
     <!-- MainActivity config manager / activation -->
     <string name="settings_module_settings">Module settings</string>

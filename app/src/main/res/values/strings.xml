@@ -7,7 +7,7 @@
     <string name="intro_start">开始使用</string>
     <string name="intro_section_features">功能说明</string>
     <string name="intro_feature_1">• 自动检测 USB 连接</string>
-    <string name="intro_feature_2">• 连接电脑时选择 USB 模式</string>
+    <string name="intro_feature_2">• 连接时默认弹窗，可改用静默通知或流体云</string>
     <string name="intro_feature_3">• 支持充电、文件传输、图片传输、网络共享和 MIDI</string>
     <string name="intro_feature_4">• 一键开关 USB 调试</string>
     <string name="intro_feature_5">• 连接 OTG 设备时不弹窗</string>
@@ -19,7 +19,7 @@
     <string name="intro_usage_3">3. 用数据线连接电脑</string>
     <string name="intro_usage_4">4. 选择 USB 模式与调试开关，点击“确定”</string>
     <string name="intro_usage_5">5. 在状态页查看或切换当前模式</string>
-    <string name="intro_usage_6">6. 在主页调整默认配置</string>
+    <string name="intro_usage_6">6. 在主页调整提示方式和默认配置</string>
 
     <!-- MainActivity config manager / activation -->
     <string name="settings_module_settings">模块设置</string>
