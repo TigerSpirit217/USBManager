@@ -18,7 +18,7 @@
     <string name="adb_auth_revoked">Access revoked.</string>
     <string name="adb_auth_unsupported">Unsupported system. Requires a compatible Android 11 or later system.</string>
     <string name="adb_auth_load_failed">Could not load authorizations. Enable the module, restart the phone, and retry.</string>
-    <string name="adb_auth_revoke_failed">Could not confirm revocation. Disconnect debugging, enable USB debugging, then refresh and retry.</string>
+    <string name="adb_auth_revoke_failed">Could not confirm revocation. Refresh the list to check whether the device is still authorized.</string>
     <string name="adb_auth_limit">Too many authorizations to manage.</string>
     <string name="adb_auth_disconnect_required">Disconnect this computer’s debugging sessions, then refresh and retry.</string>
 </resources>
